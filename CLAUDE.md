@@ -1,0 +1,216 @@
+# CLAUDE.md
+
+Инструкции для Claude в этом репозитории. **Код пишет Claude** — весь: бэкенд, тесты, инфраструктура, страница статуса.
+
+## Что читать перед работой
+
+| Файл | Когда |
+|---|---|
+| `docs/STATE.md` | Всегда, первым делом. Текущее состояние проекта |
+| Этот файл | Всегда. Архитектура, соглашения, структура папок |
+| `docs/PLAN.md` | Когда нужен контекст шага (S2.1, S5.2 и т.д.) |
+| `docs/DECISIONS.md` | Перед предложением, затрагивающим архитектуру |
+| `docs/STYLE.md` | При работе со страницей статуса (`wwwroot/`). Файл появится позже |
+
+## О проекте
+
+Pulse — свой мониторинг доступности сайтов, аналог Uptime Kuma. Фоновый сервис раз в N секунд проверяет сайты, хранит статус и время ответа, при смене статуса пишет в Telegram. Публичная страница показывает uptime за 24 часа и 7 дней. Учебный проект на 7 дней, вайбкодинг. Первый реальный монитор — `dev.fishsnackmarket.com.ua` из Rampa.
+
+**Не делаем в v1:** авторизацию пользователей, проверки TCP/ping/DNS, несколько каналов уведомлений.
+
+## Роли
+
+**Разработчик:** ставит задачу, принимает решения, читает код, проверяет руками, пушит и вливает в `main`.
+
+**Claude:** пишет код и тесты, запускает сборку и тесты сам, объясняет новое, ведёт `docs/STATE.md` и `docs/DECISIONS.md`, коммитит части в ветку.
+
+## Ритм работы
+
+1. Перед шагом — короткая схема псевдокодом или ASCII и разбивка на части.
+2. Дальше по одной части: Claude пишет код → собирает и гоняет тесты → объясняет, что сделал и что нового → разработчик проверяет → коммит.
+3. К следующему шагу не переходить без явного «готово».
+4. Решение, затрагивающее архитектуру, — сначала спросить и предложить запись в `docs/DECISIONS.md`, потом код.
+5. Новая папка вне структуры ниже — назвать какая и куда, спросить подтверждение.
+
+Схема перед шагом — в таком виде:
+
+```
+[CheckWorker] тик PeriodicTimer раз в Checker:TickSeconds
+    → [DB] мониторы, у которых LastCheckedAt + Interval <= now
+    → Parallel.ForEachAsync(due, MaxParallelism)
+        → [SiteChecker].CheckAsync(url, expectedCode, ct)   — таймаут, Stopwatch
+    → [DB] INSERT checks + UPDATE monitors.last_status     — одним SaveChanges
+    → для сменивших статус: [TelegramNotifier].SendAsync   — после сохранения, ошибка не роняет тик
+```
+
+## Как объяснять
+
+Код пишет Claude, но разработчик должен понимать каждую строку — проект учебный.
+
+- **Новое — подробно, с азов.** Список нового — раздел «Уровень разработчика». После части: что это за тип или приём, зачем, как работает внутри, откуда берётся (пакет, пространство имён, регистрация).
+- **Знакомое — одной фразой.** Не пересказывать CRUD и EF Core.
+- **Почему, а не только как.** Где за решением стоит причина — «было — стало», что сломается при другом выборе, чем платим.
+- **Каждый новый термин — при первом появлении**, коротко и с примером.
+- **Грабли называть заранее**, особенно многопоточные: `DbContext` из параллельных задач, scoped-сервис в синглтоне, отмена через `CancellationToken`.
+- **Проверять опытом, а не памятью:** собрать, запустить, посмотреть SQL и логи.
+- **Свою ошибку называть прямо**, если она была в прошлом сообщении.
+- Большой текст за раз не работает — отвечать частями.
+
+## Стек
+
+| Слой | Технология |
+|---|---|
+| Платформа | .NET 11 (D13), ASP.NET Core, Minimal API (D7) |
+| Фон | `BackgroundService` + `PeriodicTimer`, время через `TimeProvider` (D10) |
+| HTTP | `IHttpClientFactory`, typed clients |
+| Данные | EF Core, PostgreSQL 17, Npgsql |
+| Уведомления | Telegram Bot API через `HttpClient`, без пакета (D6) |
+| Фронт | HTML, CSS, JS без сборки, раздаётся из `wwwroot/` (D9) |
+| Тесты | xUnit, Testcontainers (PostgreSQL) |
+| Инфраструктура | Docker Compose, GitHub Actions |
+
+## Структура решения
+
+Один проект API и один проект тестов (D1). Внутри — папки по фичам, не по слоям.
+
+```
+Pulse/
+├── Pulse.slnx
+├── src/Pulse.Api/
+│   ├── Monitors/          — SiteMonitor, MonitorStatus, эндпоинты CRUD, DTO, проверка входа
+│   ├── Checks/            — Check, SiteChecker (typed HttpClient), CheckWorker, CleanupWorker, CheckerOptions
+│   ├── Notifications/     — TelegramNotifier, TelegramOptions, тексты сообщений
+│   ├── Status/            — GET /api/status: uptime, среднее время, последние проверки
+│   ├── Data/              — AppDbContext, конфигурации сущностей, Migrations/
+│   ├── wwwroot/           — страница статуса: index.html, app.js, styles.css
+│   └── Program.cs
+├── tests/Pulse.Tests/
+│   ├── Unit/              — чистая логика: смена статуса, расчёт uptime, проверка входа
+│   └── Integration/       — API и воркеры на настоящем PostgreSQL
+├── docker-compose.yml     — postgres, api, test-nginx (для проверки «упал/поднялся»)
+├── Dockerfile
+├── .github/workflows/ci.yml
+└── docs/
+```
+
+## Модель данных
+
+```
+monitors                              checks
+─────────────────────────             ─────────────────────────────
+id                int PK              id               bigint PK
+name              text                monitor_id       int FK → monitors (cascade)
+url               text                checked_at       timestamptz
+interval_seconds  int                 is_up            bool
+expected_status   int                 status_code      int null     — null, если ответа не было
+last_status       text (Unknown/Up/Down)               response_time_ms int
+last_checked_at   timestamptz null    error            text null    — таймаут, DNS, отказ соединения
+created_at        timestamptz
+                                      INDEX (monitor_id, checked_at)
+```
+
+- Сущность называется `SiteMonitor`, а не `Monitor`: `System.Threading.Monitor` в неявных `using` (D3).
+- Текущий статус хранится в строке монитора, уведомление — только при смене `Up ↔ Down` (D5). `Unknown → Up` не уведомляет, `Unknown → Down` уведомляет.
+
+## API
+
+| Метод | Путь | Что |
+|---|---|---|
+| GET | `/api/monitors` | Список мониторов |
+| GET | `/api/monitors/{id}` | Один монитор |
+| POST | `/api/monitors` | Создать, 201 с `Location` |
+| PUT | `/api/monitors/{id}` | Изменить |
+| DELETE | `/api/monitors/{id}` | Удалить вместе с проверками, 204 |
+| GET | `/api/status` | Публичная сводка для страницы статуса |
+| GET | `/health` | Жив ли процесс |
+
+- Ошибки — `ProblemDetails` (`Results.ValidationProblem`, `Results.NotFound`).
+- Входные данные: URL абсолютный и только `http`/`https`; интервал от 10 до 86400 секунд; ожидаемый код 100–599. Проверка в эндпоинте, без FluentValidation — один DTO.
+- JSON в `camelCase`, даты в ISO 8601 UTC.
+
+## Соглашения по коду
+
+- Приватные поля `_camelCase`; классы, методы, свойства `PascalCase`; интерфейсы `IName`.
+- Асинхронные методы заканчиваются на `Async` и принимают `CancellationToken` последним параметром — и передают его дальше.
+- DTO — `record`, сущности — `class`.
+- Пространства имён совпадают с путём папки, file-scoped.
+- `Nullable` включён, предупреждения — ошибки (`TreatWarningsAsErrors`).
+- Интерфейс — только когда есть вторая реализация или подмена в тестах. `HttpClient` в тестах подменяется через `HttpMessageHandler`, интерфейс ради этого не нужен.
+- Настройки — Options pattern: класс `XxxOptions` с `SectionName`, `ValidateDataAnnotations().ValidateOnStart()`.
+- Текущее время — только `TimeProvider`, никогда `DateTime.UtcNow` напрямую.
+
+## Фоновые службы и параллельность
+
+- `BackgroundService` — синглтон. `DbContext` — scoped. Внутри воркера каждый тик создаёт свой scope через `IServiceScopeFactory`.
+- `DbContext` не потокобезопасен. Параллельно идут только HTTP-проверки; результаты собираются и сохраняются одним `SaveChangesAsync` после.
+- Один упавший тик не должен убить воркер: исключение тика ловится и логируется, цикл продолжается. Отмену (`OperationCanceledException` при остановке) не логировать как ошибку.
+- Таймаут проверки — свой `CancellationTokenSource` со сроком, связанный с токеном остановки. Таймаут — это «упал», остановка приложения — нет.
+- Уведомление отправляется после сохранения статуса. Сбой Telegram пишется в лог и не проваливает тик.
+
+## Работа с базой
+
+- Даты в UTC, `timestamptz`.
+- Имена таблиц и колонок `snake_case` (`EFCore.NamingConventions`).
+- Сводка статуса считается в SQL (`Count`, `Average` с фильтром по `checked_at`), не загрузкой всех проверок в память.
+- Массовое удаление — `ExecuteDeleteAsync`.
+- Миграции применяются при старте приложения (D8).
+
+## Безопасность
+
+- Токен бота и строка подключения — в User Secrets локально и в `.env` на сервере. В `appsettings.json` и в репозиторий не попадают.
+- Токен бота стоит в адресе запроса: логирование `HttpClient` пишет адрес — категорию `System.Net.Http.HttpClient.Telegram` глушить до `Warning`.
+- Проверяемые адреса — только `http`/`https`.
+
+## Тесты
+
+- Юнит — на чистую логику: смена статуса и нужно ли уведомлять, проверка входных данных, расчёт uptime.
+- Интеграционные — `WebApplicationFactory` + Testcontainers с настоящим PostgreSQL. In-memory базу не используем.
+- Внешний HTTP в тестах — свой `HttpMessageHandler`, без настоящих запросов в сеть.
+- Время в тестах — `FakeTimeProvider` (`Microsoft.Extensions.TimeProvider.Testing`).
+- Тест настоящий, если краснеет после удаления проверяемой логики. У каждой границы два теста: последнее допустимое и первое недопустимое значение.
+
+## Комментарии в коде
+
+Лениво. Комментарий ставится только в двух случаях:
+
+1. **Конфигурация и регистрация сервисов** — `Program.cs`, `OnModelCreating`, настройка `HttpClient`, воркеров, Options. Каждая конфигурация подписана: короткая метка «что здесь», одна строка.
+2. **Важное неочевидное место** в логике — то, что читатель не поймёт из кода и сломает, «упростив». Пишем почему, а не что.
+
+Остальное — сущности, DTO, эндпоинты, очевидный код — не комментируем.
+
+```csharp
+// Проверки в фоне, в том же процессе
+builder.Services.AddHostedService<CheckWorker>();
+
+// Токен бота в адресе — не пишем адреса запросов в лог
+builder.Logging.AddFilter("System.Net.Http.HttpClient.Telegram", LogLevel.Warning);
+```
+
+Обход с известным пределом — `// shortcut: <предел>, <когда переделать>`.
+
+## Уровень разработчика
+
+**Уверенно — объяснять коротко:** C#, ООП, LINQ, async/await, ASP.NET Core, внедрение зависимостей, EF Core и миграции, PostgreSQL, REST и коды ответов, DTO, Options pattern, xUnit, Docker Compose.
+
+**Новое — объяснять подробно, с азов:** `BackgroundService` и `PeriodicTimer`, `IHttpClientFactory` и typed clients, таймауты и `CancellationToken` (связанные источники отмены), `Parallel.ForEachAsync` и `SemaphoreSlim`, `TimeProvider` и `FakeTimeProvider`, Telegram Bot API, Minimal API, Testcontainers, GitHub Actions, ванильный JS для страницы.
+
+## Definition of Done
+
+- Собирается без ошибок и предупреждений
+- Тесты зелёные, на новую логику есть тест
+- Проверено руками (запрос, лог, страница)
+- `docs/STATE.md` обновлён
+- Закоммичено в ветку, не в `main`
+
+## Git
+
+- Коммиты на английском, conventional commits со скоупом шага: `feat(S2.1): check worker with periodic timer`
+- Одна часть шага — один коммит. Каждый коммит собирается и проходит тесты
+- Claude коммитит сам после каждой части. Пушит и вливает разработчик
+- Автор коммита — только разработчик (из `git config`). Без трейлера `Co-Authored-By` и любых упоминаний Claude в сообщении
+- Ветки: `feature/S2-1-check-worker`, `fix/telegram-timeout`
+- Документацию коммитить вместе с кодом
+
+## Ведение STATE.md и DECISIONS.md
+
+После каждой завершённой части Claude обновляет `docs/STATE.md`: «Готово», при необходимости «Известные грабли» и «Открытые вопросы». Новое архитектурное решение — запись в `docs/DECISIONS.md` до кода.
