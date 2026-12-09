@@ -204,12 +204,43 @@ builder.Logging.AddFilter("System.Net.Http.HttpClient.Telegram", LogLevel.Warnin
 
 ## Git
 
-- Коммиты на английском, conventional commits со скоупом шага: `feat(S2.1): check worker with periodic timer`
+Ветка, коммиты и PR используют один и тот же идентификатор шага — так их легко связать друг с другом и с `docs/PLAN.md`.
+
+### Коммиты
+
+- Conventional commits со скоупом шага: `feat(S2.1): add check worker with periodic timer`
+- **Типы:** `feat` — новая возможность, `fix` — исправление, `test` — только тесты, `refactor` — переделка без смены поведения, `docs` — документация, `chore` — сборка, CI, конфиги, Docker
+- **Заголовок:** на английском, повелительное наклонение (`add`, не `added`), с маленькой буквы, без точки, до 72 символов
 - Одна часть шага — один коммит. Каждый коммит собирается и проходит тесты
 - Claude коммитит сам после каждой части. Пушит и вливает разработчик
 - Автор коммита — только разработчик (из `git config`). Без трейлера `Co-Authored-By` и любых упоминаний Claude в сообщении
-- Ветки: `feature/S2-1-check-worker`, `fix/telegram-timeout`
 - Документацию коммитить вместе с кодом
+
+### Ветки
+
+`feature/S2-1-check-worker`, `fix/telegram-timeout`. Одна ветка — один шаг, от свежего `main`, после слияния удаляется.
+
+### Pull Request
+
+Один шаг — один PR. Claude даёт готовый заголовок и заполненное тело, разработчик создаёт PR.
+
+**Заголовок:** `<тип>(S<шаг>): <глагол> <что>`
+
+- Тип — главного изменения шага, скоуп — как у коммитов.
+- Описание — 3–6 слов, на английском, с повелительного глагола, с маленькой буквы, без точки.
+- Проверка: «If merged, this PR will **…**» читается естественно. `add check worker` ✅, `check worker done` ❌.
+- Глаголы: `add`, `fix`, `remove`, `rename`, `extract`, `move`, `update`, `set up` (настройка).
+- Описывает результат всего шага, а не процесс. Один коммит в PR — заголовок совпадает с ним.
+
+| Шаг | Ветка | Заголовок PR |
+|---|---|---|
+| S1.1 | `feature/S1-1-skeleton` | `chore(S1.1): set up solution skeleton and ci` |
+| S1.3 | `feature/S1-3-monitors-crud` | `feat(S1.3): add monitors crud api` |
+| S2.2 | `feature/S2-2-check-worker` | `feat(S2.2): add background check worker` |
+
+**Тело** — по шаблону `.github/pull_request_template.md`, GitHub подставляет его сам.
+
+**Слияние:** Rebase and merge — коммиты частей встают в `main` по одному, история линейная. Поэтому перед PR Claude проверяет, что каждый коммит ветки по формату. Конфликт при rebase — Create a merge commit после решения конфликта.
 
 ## Ведение STATE.md и DECISIONS.md
 
