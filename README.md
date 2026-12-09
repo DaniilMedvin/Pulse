@@ -1,0 +1,32 @@
+# Pulse
+
+Мониторинг доступности сайтов, аналог Uptime Kuma. Фоновый сервис проверяет сайты по расписанию, хранит статус и время ответа, при падении и восстановлении пишет в Telegram. Страница статуса показывает uptime за 24 часа и 7 дней.
+
+Учебный проект. План — `docs/PLAN.md`, текущее состояние — `docs/STATE.md`, архитектура и соглашения — `CLAUDE.md`.
+
+## Что нужно
+
+- .NET SDK 11 (версия закреплена в `global.json`)
+- Docker с Compose
+
+## Запуск с нуля
+
+```bash
+cp .env.example .env              # поменять POSTGRES_PASSWORD
+docker compose up -d --wait       # PostgreSQL на 127.0.0.1:5434
+dotnet run --project src/Pulse.Api
+```
+
+Проверка: `curl http://localhost:<порт из вывода>/health` → `Healthy`.
+
+## Тесты
+
+```bash
+dotnet test
+```
+
+## Перед коммитом
+
+```bash
+dotnet format          # то же форматирование, что проверяет CI
+```
