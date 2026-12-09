@@ -10,9 +10,9 @@
 
 **Что за проект:** Pulse — мониторинг доступности сайтов, аналог Uptime Kuma. Учебный, 7 дней, код пишет Claude.
 
-**Где сейчас:** S1.1 «Репозиторий и скелет», части 1–2 из 4 готовы, ветка `feature/S1-1-skeleton`.
+**Где сейчас:** S1.1 «Репозиторий и скелет», части 1–3 из 4 готовы, ветка `feature/S1-1-skeleton`.
 
-**Что делаем прямо сейчас:** документация — `CLAUDE.md`, `docs/PLAN.md`, `docs/DECISIONS.md` готовы 09.12.2026. `docs/STYLE.md` создан пустым, заполняем перед S5.2. SDK 11.0.100 установлен 09.12.2026, SDK 10 на месте. Сейчас — S1.1, часть 3: `docker-compose.yml` с PostgreSQL.
+**Что делаем прямо сейчас:** документация — `CLAUDE.md`, `docs/PLAN.md`, `docs/DECISIONS.md` готовы 09.12.2026. `docs/STYLE.md` создан пустым, заполняем перед S5.2. SDK 11.0.100 установлен 09.12.2026, SDK 10 на месте. Сейчас — S1.1, часть 4: CI в GitHub Actions и `README.md`.
 
 **Стек:** .NET 11, ASP.NET Core Minimal API, `BackgroundService`, EF Core + PostgreSQL 17, Telegram Bot API, ванильный HTML/JS, Docker Compose, GitHub Actions. Подробности — `CLAUDE.md`.
 
@@ -22,7 +22,7 @@
 
 | Этап | Статус |
 |---|---|
-| 1. Основа (день 1) | в работе: S1.1 ч.1–2 |
+| 1. Основа (день 1) | в работе: S1.1 ч.1–3 |
 | 2. Воркер (день 2) | не начат |
 | 3. История (день 3) | не начат |
 | 4. Уведомления (день 4) | не начат |
@@ -34,6 +34,8 @@
 **S1.1, часть 1** — git, `.gitignore` и `.editorconfig` из шаблонов `dotnet new`, `.gitattributes`, `global.json` (SDK 11.0.100, `latestFeature`).
 
 **S1.1, часть 2** — `Pulse.slnx`, `src/Pulse.Api`, `tests/Pulse.Tests` (xUnit 2, `WebApplicationFactory`). Общие свойства в `Directory.Build.props`, предупреждения — ошибки. `/health` на встроенных `AddHealthChecks`. В `.editorconfig` включён перевод строки в конце файла и выключена пустая строка между группами `using` — шаблон требовал обратного. `TimeProvider` в DI не регистрировали: регистрируем вместе с первым потребителем.
+
+**S1.1, часть 3** — `docker-compose.yml`: PostgreSQL 17, контейнер `pulse-postgres`, порт `127.0.0.1:5434` (5432 и 5433 заняты Store и TaskTracker), том `pulse-data`, healthcheck `pg_isready`. Пароль в `.env` (в git не попадает), шаблон — `.env.example`. Ждать готовности — `docker compose up -d --wait`.
 
 ---
 
