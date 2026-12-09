@@ -1,7 +1,20 @@
+using Microsoft.EntityFrameworkCore;
+using Pulse.Api.Data;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Проверки здоровья: пока только «процесс жив», проверка базы добавится в S1.2
-builder.Services.AddHealthChecks();
+// Строка подключения: User Secrets локально, переменная окружения в Docker
+var connectionString = builder.Configuration.GetConnectionString("Postgres")
+    ?? throw new InvalidOperationException("Нет строки подключения ConnectionStrings:Postgres");
+
+// EF Core на PostgreSQL, имена таблиц и колонок в snake_case
+builder.Services.AddDbContext<AppDbContext>(options => options
+    .UseNpgsql(connectionString)
+    .UseSnakeCaseNamingConvention());
+
+// Проверки здоровья: процесс жив и база отвечает
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<AppDbContext>();
 
 var app = builder.Build();
 

@@ -10,9 +10,9 @@
 
 **Что за проект:** Pulse — мониторинг доступности сайтов, аналог Uptime Kuma. Учебный, 7 дней, код пишет Claude.
 
-**Где сейчас:** S1.1 «Репозиторий и скелет» закрыт 09.12.2026, ветка `feature/S1-1-skeleton` ждёт пуша и вливания в `main`.
+**Где сейчас:** S1.2 «База и сущность монитора», часть 1 из 2 готова, ветка `feature/S1-2-database`.
 
-**Что делаем прямо сейчас:** документация — `CLAUDE.md`, `docs/PLAN.md`, `docs/DECISIONS.md` готовы 09.12.2026. `docs/STYLE.md` создан пустым, заполняем перед S5.2. SDK 11.0.100 установлен 09.12.2026, SDK 10 на месте. Дальше — S1.2 «База и сущность монитора».
+**Что делаем прямо сейчас:** S1.2, часть 2 — миграция `InitialMonitors` и применение при старте. `docs/STYLE.md` пустой, заполняем перед S5.2.
 
 **Стек:** .NET 11, ASP.NET Core Minimal API, `BackgroundService`, EF Core + PostgreSQL 17, Telegram Bot API, ванильный HTML/JS, Docker Compose, GitHub Actions. Подробности — `CLAUDE.md`.
 
@@ -22,7 +22,7 @@
 
 | Этап | Статус |
 |---|---|
-| 1. Основа (день 1) | в работе: S1.1 готов |
+| 1. Основа (день 1) | в работе: S1.1 влит, S1.2 ч.1 |
 | 2. Воркер (день 2) | не начат |
 | 3. История (день 3) | не начат |
 | 4. Уведомления (день 4) | не начат |
@@ -31,13 +31,9 @@
 
 **09.12.2026** — план, соглашения и архитектура в `CLAUDE.md` и `docs/`. Решения D1–D12. Платформа сменена на .NET 11 (D13).
 
-**S1.1, часть 1** — git, `.gitignore` и `.editorconfig` из шаблонов `dotnet new`, `.gitattributes`, `global.json` (SDK 11.0.100, `latestFeature`).
+**S1.1** влит в `main` 09.12.2026, CI на GitHub зелёный. Git и конфиги, `global.json` (SDK 11.0.100), решение из `Pulse.Api` и `Pulse.Tests`, `/health`, PostgreSQL в compose на `127.0.0.1:5434`, CI (формат, сборка, тесты в Release), README. Шаблон PR и правила PR в `CLAUDE.md` не успели в PR S1.1 — первым коммитом в ветке S1.2.
 
-**S1.1, часть 2** — `Pulse.slnx`, `src/Pulse.Api`, `tests/Pulse.Tests` (xUnit 2, `WebApplicationFactory`). Общие свойства в `Directory.Build.props`, предупреждения — ошибки. `/health` на встроенных `AddHealthChecks`. В `.editorconfig` включён перевод строки в конце файла и выключена пустая строка между группами `using` — шаблон требовал обратного. `TimeProvider` в DI не регистрировали: регистрируем вместе с первым потребителем.
-
-**S1.1, часть 3** — `docker-compose.yml`: PostgreSQL 17, контейнер `pulse-postgres`, порт `127.0.0.1:5434` (5432 и 5433 заняты Store и TaskTracker), том `pulse-data`, healthcheck `pg_isready`. Пароль в `.env` (в git не попадает), шаблон — `.env.example`. Ждать готовности — `docker compose up -d --wait`.
-
-**S1.1, часть 4** — `.github/workflows/ci.yml`: restore, `dotnet format --verify-no-changes`, build и test в Release, SDK из `global.json`. Запуск на пуш в `main` и на PR. `README.md` с запуском с нуля. Шаги CI прогнаны локально — зелёные; на GitHub не проверено, удалённого репозитория ещё нет.
+**S1.2, часть 1** — `SiteMonitor`, `MonitorStatus` (строкой в базе), `AppDbContext` на Npgsql 11 со `snake_case`. Строка подключения `ConnectionStrings:Postgres` в User Secrets, без неё приложение не стартует. `/health` проверяет базу: при остановленном PostgreSQL — 503 `Unhealthy`, проверено руками. Тесты на `ApiFactory`: Testcontainers `postgres:17`, строка подменяется через `UseSetting`.
 
 ---
 
