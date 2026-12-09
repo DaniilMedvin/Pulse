@@ -14,6 +14,9 @@
 ```bash
 cp .env.example .env              # поменять POSTGRES_PASSWORD
 docker compose up -d --wait       # PostgreSQL на 127.0.0.1:5434
+dotnet user-secrets set "ConnectionStrings:Postgres" \
+  "Host=localhost;Port=5434;Database=pulse;Username=pulse;Password=<пароль из .env>" \
+  --project src/Pulse.Api
 dotnet run --project src/Pulse.Api
 ```
 
@@ -24,6 +27,8 @@ dotnet run --project src/Pulse.Api
 ```bash
 dotnet test
 ```
+
+Нужен запущенный Docker: интеграционные тесты поднимают свой PostgreSQL через Testcontainers. Локальная база из compose им не нужна.
 
 ## Перед коммитом
 
