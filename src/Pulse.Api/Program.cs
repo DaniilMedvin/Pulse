@@ -18,6 +18,10 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+// Схема базы обновляется при старте, до приёма запросов (D8)
+using (var scope = app.Services.CreateScope())
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+
 app.MapHealthChecks("/health");
 
 app.Run();

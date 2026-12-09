@@ -30,6 +30,15 @@ dotnet test
 
 Нужен запущенный Docker: интеграционные тесты поднимают свой PostgreSQL через Testcontainers. Локальная база из compose им не нужна.
 
+## Миграции
+
+Применяются сами при старте приложения. Новая миграция:
+
+```bash
+dotnet tool restore     # один раз: ставит dotnet-ef из dotnet-tools.json
+dotnet ef migrations add <Имя> --project src/Pulse.Api --output-dir Data/Migrations
+```
+
 ## Перед коммитом
 
 ```bash
